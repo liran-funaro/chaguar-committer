@@ -30,6 +30,8 @@ type transactionCommitter struct {
 	// outgoingTransactionsStatus is the channel to which the committer sends the status of the transactions
 	// so that the client can be notified
 	outgoingTransactionsStatus chan<- *servicepb.TxStatusBatch
+	// skipBlindWriteVersions leaves the committed blind writes' versions out of the results.
+	skipBlindWriteVersions bool
 
 	metrics *perfMetrics
 }
@@ -39,11 +41,13 @@ func newCommitter(
 	validatedTxs <-chan *validatedTransactions,
 	txsStatus chan<- *servicepb.TxStatusBatch,
 	metrics *perfMetrics,
+	skipBlindWriteVersions bool,
 ) *transactionCommitter {
 	logger.Info("Initializing new committer")
 	return &transactionCommitter{
 		incomingValidatedTransactions: validatedTxs,
 		outgoingTransactionsStatus:    txsStatus,
+		skipBlindWriteVersions:        skipBlindWriteVersions,
 		metrics:                       metrics,
 	}
 }
@@ -230,7 +234,10 @@ func (c *transactionCommitter) populateVersionsAndCategorizeBlindWrites(
 	for curTxID, txWrites := range vTx.validTxBlindWrites {
 		for ns, nsWrites := range txWrites {
 			nsState := state[ns]
-			namespace := &committerpb.NamespaceWriteVersions{NsId: ns}
+			var namespace *committerpb.NamespaceWriteVersions // nil when the versions are skipped
+			if !c.skipBlindWriteVersions {
+				namespace = &committerpb.NamespaceWriteVersions{NsId: ns}
+			}
 			for i, key := range nsWrites.keys {
 				nextVer := uint64(0)
 				if ver, present := nsState[string(key)]; present {
@@ -239,10 +246,14 @@ func (c *transactionCommitter) populateVersionsAndCategorizeBlindWrites(
 				} else {
 					vTx.newWrites.getOrCreate(curTxID, ns).append(key, nsWrites.values[i], nextVer)
 				}
-				namespace.Writes = append(namespace.Writes,
-					&committerpb.CommittedWriteVersion{Key: key, Version: nextVer})
+				if namespace != nil {
+					namespace.Writes = append(namespace.Writes,
+						&committerpb.CommittedWriteVersion{Key: key, Version: nextVer})
+				}
 			}
-			blindWriteVersions[curTxID] = append(blindWriteVersions[curTxID], namespace)
+			if namespace != nil {
+				blindWriteVersions[curTxID] = append(blindWriteVersions[curTxID], namespace)
+			}
 		}
 	}
 

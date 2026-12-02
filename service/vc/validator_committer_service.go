@@ -91,7 +91,7 @@ func NewValidatorCommitterService(config *Config) *ValidatorCommitterService {
 	return &ValidatorCommitterService{
 		preparer:                 newPreparer(q.toPrepareTxs, q.preparedTxs, metrics),
 		validator:                newValidator(q.preparedTxs, q.validatedTxs, metrics),
-		committer:                newCommitter(q.validatedTxs, q.txsStatus, metrics),
+		committer:                newCommitter(q.validatedTxs, q.txsStatus, metrics, config.SkipBlindWriteVersions),
 		queues:                   q,
 		metrics:                  metrics,
 		minTxBatchSize:           config.ResourceLimits.MinTransactionBatchSize,

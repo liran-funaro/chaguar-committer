@@ -51,7 +51,7 @@ func newValidatorTestEnv(t *testing.T, withCommitter bool) *validatorTestEnv {
 
 	if withCommitter {
 		txStatus = make(chan *servicepb.TxStatusBatch, 10)
-		c := newCommitter(validatedTxs, txStatus, metrics)
+		c := newCommitter(validatedTxs, txStatus, metrics, false)
 		test.RunServiceForTest(t.Context(), t, func(ctx context.Context) error {
 			return c.run(ctx, dbEnv.DB, 1)
 		}, nil)

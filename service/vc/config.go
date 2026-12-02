@@ -16,6 +16,10 @@ import (
 type Config struct {
 	Database       *statedb.Config       `mapstructure:"database" validate:"required"`
 	ResourceLimits *ResourceLimitsConfig `mapstructure:"resource-limits" validate:"required"`
+	// SkipBlindWriteVersions stops returning, with each committed transaction, the version given to each
+	// of its blind writes. The blind writes are still resolved and committed. For the evaluation only: it
+	// measures what returning the versions costs.
+	SkipBlindWriteVersions bool `mapstructure:"skip-blind-write-versions" default:"false"`
 }
 
 // ResourceLimitsConfig is the configuration for the resource limits.

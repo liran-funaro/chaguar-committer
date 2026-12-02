@@ -35,12 +35,18 @@ type committerTestEnv struct {
 // itself, so hashing cannot race the state a test expects to observe.
 func newCommitterTestEnv(t *testing.T) *committerTestEnv {
 	t.Helper()
+	return newCommitterTestEnvWith(t, false)
+}
+
+// newCommitterTestEnvWith is newCommitterTestEnv with the committer's blind-write versions on or off.
+func newCommitterTestEnvWith(t *testing.T, skipBlindWriteVersions bool) *committerTestEnv {
+	t.Helper()
 	validatedTxs := make(chan *validatedTransactions, 10)
 	txStatus := make(chan *servicepb.TxStatusBatch, 10)
 
 	dbEnv := NewDatabaseTestEnv(t)
 	metrics := newVCServiceMetrics(&queues{validatedTxs: validatedTxs, txsStatus: txStatus})
-	c := newCommitter(validatedTxs, txStatus, metrics)
+	c := newCommitter(validatedTxs, txStatus, metrics, skipBlindWriteVersions)
 	test.RunServiceForTest(t.Context(), t, func(ctx context.Context) error {
 		return c.run(ctx, dbEnv.DB, 1)
 	}, nil)
@@ -478,6 +484,25 @@ func TestLiveBlindWriteVersions(t *testing.T) {
 		}
 		require.Equal(t, 4, count)
 	}
+}
+
+func TestSkipBlindWriteVersions(t *testing.T) {
+	t.Parallel()
+	env := newCommitterTestEnvWith(t, true)
+	env.dbEnv.populateData(t, []string{"1"}, writes(false, state{"1", 1, 5}),
+		&servicepb.TxStatusBatch{}, transactionIDToHeight{})
+
+	// One blind write updates an existing key, the other creates one.
+	batch, err := env.c.commitTransactions(t.Context(), env.dbEnv.DB,
+		blindValidated("t1", servicepb.NewHeight(10, 0), writes(true, state{"1", 1, 0}, state{"1", 2, 0})))
+	require.NoError(t, err)
+	require.Len(t, batch.TxResult, 1)
+	require.Equal(t, committerpb.Status_COMMITTED, batch.TxResult[0].Status.Status)
+	require.Empty(t, batch.TxResult[0].BlindWriteVersions)
+
+	rows := env.dbEnv.FetchKeys(t, "1", [][]byte{[]byte("key1.1"), []byte("key1.2")})
+	require.EqualValues(t, 6, rows["key1.1"].Version)
+	require.EqualValues(t, 0, rows["key1.2"].Version)
 }
 
 func TestCoordinatorResubmissionBlindVersions(t *testing.T) {
