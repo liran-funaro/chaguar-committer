@@ -80,11 +80,11 @@ type perfMetrics struct {
 // eval/commit-latency-breakdown.md, after the queue into the graph.
 var (
 	segDependencyGraphQueue = monitoring.TxSegment{
-		Component: "coordinator", Name: "dependency-graph-queue", Kind: monitoring.KindWait,
+		Component: namespace, Name: "dependency-graph-queue", Kind: monitoring.KindWait,
 	}
-	segClaimKeys      = monitoring.TxSegment{Component: "coordinator", Name: "claim-keys", Kind: monitoring.KindWork}
+	segClaimKeys      = monitoring.TxSegment{Component: namespace, Name: "claim-keys", Kind: monitoring.KindWork}
 	segDependencyWait = monitoring.TxSegment{
-		Component: "coordinator", Name: "dependency-wait", Kind: monitoring.KindWait,
+		Component: namespace, Name: "dependency-wait", Kind: monitoring.KindWait,
 	}
 )
 

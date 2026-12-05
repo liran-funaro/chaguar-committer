@@ -1232,7 +1232,8 @@ func TestCoordinatorTxSegments(t *testing.T) {
 			require.NoError(t, env.csStream.Send(b))
 			test.RequireProtoElementsMatch(t, expectedTxsStatus, readTxStatus(t, env.csStream, len(expectedTxsStatus)))
 
-			test.RequireTxSegments(t, env.coordinator.metrics.Provider,
+			test.RequireTxSegments(
+				t, env.coordinator.metrics.Provider,
 				"coordinator/chunk/work",
 				"coordinator/rejected/work",
 				"coordinator/dependency-graph-queue/wait",

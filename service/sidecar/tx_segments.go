@@ -34,7 +34,7 @@ var (
 	// segRejected ends the path of a TX rejected on arrival: it skips most of the pipeline, so its
 	// time would distort the means of the segments it does pass through.
 	segRejected = monitoring.TxSegment{
-		Component: "sidecar", Name: "rejected", Kind: monitoring.KindWork, Final: true,
+		Component: namespace, Name: "rejected", Kind: monitoring.KindWork, Final: true,
 	}
 	segTxSlot               = sidecarSegment("tx-slot", monitoring.KindWait)
 	segCoordinatorQueue     = sidecarSegment("coordinator-queue", monitoring.KindWait)
@@ -43,7 +43,7 @@ var (
 	segLedgerQueue          = sidecarSegment("ledger-queue", monitoring.KindWait)
 	segLedgerAppend         = sidecarSegment("ledger-append", monitoring.KindWork)
 	segDeliver              = monitoring.TxSegment{
-		Component: "sidecar", Name: "deliver", Kind: monitoring.KindWork, Final: true,
+		Component: namespace, Name: "deliver", Kind: monitoring.KindWork, Final: true,
 	}
 )
 
@@ -100,5 +100,5 @@ func (s *txSegments) markBlock(blockNumber uint64, seg monitoring.TxSegment) {
 }
 
 func sidecarSegment(name, kind string) monitoring.TxSegment {
-	return monitoring.TxSegment{Component: "sidecar", Name: name, Kind: kind}
+	return monitoring.TxSegment{Component: namespace, Name: name, Kind: kind}
 }

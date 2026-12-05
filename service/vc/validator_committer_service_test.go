@@ -485,7 +485,8 @@ func TestTxSegments(t *testing.T) {
 	require.NoError(t, err)
 	testapp.RequireStatus(t, committerpb.NewTxStatusFromRef(ref, committerpb.Status_COMMITTED), txStatus.TxResult)
 
-	test.RequireTxSegments(t, env.vcs[0].metrics.Provider,
+	test.RequireTxSegments(
+		t, env.vcs[0].metrics.Provider,
 		"validator-committer/batcher-merge/wait",
 		"validator-committer/preparer-queue/wait",
 		"validator-committer/prepare/work",

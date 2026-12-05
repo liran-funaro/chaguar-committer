@@ -644,7 +644,8 @@ func TestSidecarTxSegments(t *testing.T) {
 	}
 	env.requireBlockWithTXsAndStatus(ctx, t, 1, txs, expected)
 
-	test.RequireTxSegments(t, env.sidecar.metrics.Provider,
+	test.RequireTxSegments(
+		t, env.sidecar.metrics.Provider,
 		"sidecar/verify-and-map/work",
 		"sidecar/rejected/work",
 		"sidecar/tx-slot/wait",

@@ -29,7 +29,7 @@ var (
 	// segRejected ends the path of a TX rejected on arrival. It skips the graph and the verifier,
 	// so its time would distort the means of the segments it does pass through.
 	segRejected = monitoring.TxSegment{
-		Component: "coordinator", Name: "rejected", Kind: monitoring.KindWork, Final: true,
+		Component: namespace, Name: "rejected", Kind: monitoring.KindWork, Final: true,
 	}
 	segVerifierQueue     = coordinatorSegment("verifier-queue", monitoring.KindWait)
 	segVerifierRoundTrip = coordinatorSegment("verifier-round-trip", monitoring.KindRoundTrip)
@@ -40,7 +40,7 @@ var (
 	segVCRoundTrip    = coordinatorSegment("validator-committer-round-trip", monitoring.KindRoundTrip)
 	segVCResend       = coordinatorSegment("validator-committer-resend", monitoring.KindWait)
 	segForwardStatus  = monitoring.TxSegment{
-		Component: "coordinator", Name: "forward-status", Kind: monitoring.KindWork, Final: true,
+		Component: namespace, Name: "forward-status", Kind: monitoring.KindWork, Final: true,
 	}
 )
 
@@ -166,5 +166,5 @@ func newManagerMetrics(
 }
 
 func coordinatorSegment(name, kind string) monitoring.TxSegment {
-	return monitoring.TxSegment{Component: "coordinator", Name: name, Kind: kind}
+	return monitoring.TxSegment{Component: namespace, Name: name, Kind: kind}
 }

@@ -239,7 +239,8 @@ func TestTxSegments(t *testing.T) {
 	require.True(t, ok)
 	require.Len(t, ret, 1)
 
-	test.RequireTxSegments(t, c.Service.metrics.Provider,
+	test.RequireTxSegments(
+		t, c.Service.metrics.Provider,
 		"verifier/input-queue/wait",
 		"verifier/verify/work",
 		"verifier/batch-cutoff/wait",

@@ -987,7 +987,8 @@ func TestRelayCheckpointGate(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			relayService := newRelay(
-				time.Second, testCheckpointHoldRetryInterval, TxParsingConfig{}, newPerformanceMetrics(newQueues(10), 0),
+				time.Second, testCheckpointHoldRetryInterval, TxParsingConfig{},
+				newPerformanceMetrics(newQueues(10), 0),
 			)
 			m := relayService.metrics
 
