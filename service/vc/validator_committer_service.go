@@ -87,7 +87,7 @@ func NewValidatorCommitterService(config *Config) *ValidatorCommitterService {
 		txsStatus:       make(chan *servicepb.TxStatusBatch, l.MaxWorkersForCommitter),
 	}
 
-	metrics := newVCServiceMetrics(q)
+	metrics := newVCServiceMetrics(q, config.Monitoring.TxSampleEvery)
 	return &ValidatorCommitterService{
 		preparer:                 newPreparer(q.toPrepareTxs, q.preparedTxs, metrics),
 		validator:                newValidator(q.preparedTxs, q.validatedTxs, metrics),
@@ -273,6 +273,7 @@ func (vc *ValidatorCommitterService) receiveTransactions(
 		txCount := len(b.Transactions)
 		logger.Debugf("Received batch of %d transactions", txCount)
 		promutil.AddToCounter(vc.metrics.transactionReceivedTotal, txCount)
+		vc.metrics.txSegments.StartTxs(b.Transactions, time.Now())
 
 		// If Coordinator stops reading statuses, the status queue can fill and back
 		// up the pipeline until the input queue is full. After disconnect, a plain
@@ -298,6 +299,7 @@ func (vc *ValidatorCommitterService) batchReceivedTransactionsAndForwardForProce
 		if len(largerBatch.Transactions) == 0 {
 			return
 		}
+		vc.metrics.txSegments.MarkTxs(largerBatch.Transactions, segBatcherMerge)
 		if ok := toPrepareTxs.Write(largerBatch); !ok {
 			return
 		}
@@ -342,6 +344,7 @@ func (vc *ValidatorCommitterService) sendTransactionStatus(
 			return nil
 		}
 
+		vc.metrics.txSegments.MarkTxs(txStatus.TxResult, segStatusQueue)
 		if err := stream.Send(txStatus); err != nil {
 			return errors.Wrap(err, "failed to send transactions status to the coordinator")
 		}

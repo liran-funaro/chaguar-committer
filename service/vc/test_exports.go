@@ -20,6 +20,7 @@ import (
 
 	"github.com/Chaguar/committer/api/servicepb"
 	"github.com/Chaguar/committer/utils/connection"
+	"github.com/Chaguar/committer/utils/monitoring"
 	"github.com/Chaguar/committer/utils/serve"
 	"github.com/Chaguar/committer/utils/statedb"
 	"github.com/Chaguar/committer/utils/test"
@@ -52,6 +53,7 @@ type (
 		ServerCreds    connection.TLSConfig
 		ResourceLimits *ResourceLimitsConfig
 		DBEnv          *DatabaseTestEnv
+		TxSampleEvery  uint64
 	}
 )
 
@@ -84,6 +86,7 @@ func NewValidatorAndCommitServiceTestEnv(t *testing.T, opts *TestEnvOpts) *Valid
 		config := &Config{
 			Database:       opts.DBEnv.DBConf,
 			ResourceLimits: opts.ResourceLimits,
+			Monitoring:     monitoring.SamplingConfig{TxSampleEvery: opts.TxSampleEvery},
 		}
 		serverConfig := test.NewLocalHostServiceConfig(opts.ServerCreds)
 		vcs := NewValidatorCommitterService(config)
@@ -168,7 +171,7 @@ func NewDatabaseTestEnvFromConnection(t *testing.T, cs *testdb.Connection, loadB
 		Retry:          testdb.DefaultRetry,
 	}
 
-	m := newVCServiceMetrics(&queues{})
+	m := newVCServiceMetrics(&queues{}, 0)
 	sCtx, sCancel := context.WithTimeout(t.Context(), 5*time.Minute)
 	t.Cleanup(sCancel)
 	dbObject, err := newDatabase(sCtx, config, m)

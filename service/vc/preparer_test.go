@@ -35,7 +35,7 @@ func newPrepareTestEnv(t *testing.T) *prepareTestEnv {
 	t.Helper()
 	txBatch := make(chan *servicepb.VcBatch, 10)
 	preparedTxs := make(chan *preparedTransactions, 10)
-	metrics := newVCServiceMetrics(&queues{toPrepareTxs: txBatch, preparedTxs: preparedTxs})
+	metrics := newVCServiceMetrics(&queues{toPrepareTxs: txBatch, preparedTxs: preparedTxs}, 0)
 	p := newPreparer(txBatch, preparedTxs, metrics)
 	test.RunServiceForTest(t.Context(), t, func(ctx context.Context) error {
 		return p.run(ctx, 1)
@@ -724,7 +724,7 @@ func TestPrepareIsolatesSnapshotRequests(t *testing.T) {
 
 	input := make(chan *servicepb.VcBatch, 2)
 	output := make(chan *preparedTransactions, 8)
-	metrics := newVCServiceMetrics(&queues{toPrepareTxs: input, preparedTxs: output})
+	metrics := newVCServiceMetrics(&queues{toPrepareTxs: input, preparedTxs: output}, 0)
 	p := newPreparer(input, output, metrics)
 	input <- &servicepb.VcBatch{Transactions: []*servicepb.VcTx{first, snapshot, snapshot, first, last}}
 	input <- &servicepb.VcBatch{Transactions: []*servicepb.VcTx{trailingSnapshot}}
@@ -936,7 +936,7 @@ func BenchmarkPrepare(b *testing.B) {
 		b.Run(fmt.Sprintf("w=%d", w), func(b *testing.B) {
 			txBatch := make(chan *servicepb.VcBatch, 8)
 			preparedTxs := make(chan *preparedTransactions, 8)
-			metrics := newVCServiceMetrics(&queues{toPrepareTxs: txBatch, preparedTxs: preparedTxs})
+			metrics := newVCServiceMetrics(&queues{toPrepareTxs: txBatch, preparedTxs: preparedTxs}, 0)
 			p := newPreparer(txBatch, preparedTxs, metrics)
 			test.RunServiceForTest(b.Context(), b, func(ctx context.Context) error {
 				return p.run(ctx, w)

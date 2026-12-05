@@ -98,6 +98,7 @@ func (v *transactionValidator) validate(ctx context.Context, db *database) error
 		}
 
 		logger.Debug("Batch of prepared TXs in the validator.")
+		prepTx.txIDToHeight.mark(v.metrics.txSegments, segValidatorQueue)
 		prepTx.Debug()
 		start := time.Now()
 		// Step 1: we validate reads and collect conflicting reads per namespace.
@@ -140,6 +141,7 @@ func (v *transactionValidator) validate(ctx context.Context, db *database) error
 		logger.Debugf("Sending batch validated TXs (%d non blind writes and %d blind writes)",
 			len(vTxs.validTxNonBlindWrites), len(vTxs.validTxBlindWrites))
 		vTxs.Debug()
+		vTxs.txIDToHeight.mark(v.metrics.txSegments, segReadVersions)
 		// After this point, vTxs is owned by the committer - DO NOT ACCESS.
 		outgoingValidatedTransactions.Write(vTxs)
 	}

@@ -73,6 +73,7 @@ func (c *transactionCommitter) commit(ctx context.Context, db *database) error {
 		logger.Debugf("Batch of %d new writes, %d new non blind writes and %d blind writes "+
 			"validated TXs in the committer.",
 			len(vTx.newWrites), len(vTx.validTxNonBlindWrites), len(vTx.validTxBlindWrites))
+		vTx.txIDToHeight.mark(c.metrics.txSegments, segCommitterQueue)
 		start := time.Now()
 		// There are certain errors for which we need to retry the commit operation.
 		// Refer to YugabyteDB documentation for retryable error.
@@ -85,6 +86,7 @@ func (c *transactionCommitter) commit(ctx context.Context, db *database) error {
 		}
 
 		promutil.Observe(c.metrics.committerTxBatchLatencySeconds, time.Since(start))
+		vTx.txIDToHeight.mark(c.metrics.txSegments, segCommit)
 		outgoingTransactionsStatus.Write(txsStatus)
 		logger.Debugf("Batch of %d new writes, %d new non blind writes and %d blind writes "+
 			"sent from the committer to the output.",

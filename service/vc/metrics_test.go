@@ -30,7 +30,7 @@ func TestQueueSizeMetricsAreWired(t *testing.T) {
 		validatedTxs:    make(chan *validatedTransactions, 4),
 		txsStatus:       make(chan *servicepb.TxStatusBatch, 4),
 	}
-	m := newVCServiceMetrics(q)
+	m := newVCServiceMetrics(q, 0)
 
 	for _, tc := range []struct {
 		name  string

@@ -399,7 +399,7 @@ func TestNewDatabaseTabletsWithDetection(t *testing.T) {
 
 	env.DBConf.TablePreSplitTablets = 5
 
-	db, err := newDatabase(t.Context(), env.DBConf, newVCServiceMetrics(&queues{}))
+	db, err := newDatabase(t.Context(), env.DBConf, newVCServiceMetrics(&queues{}, 0))
 	require.NoError(t, err)
 	t.Cleanup(db.close)
 

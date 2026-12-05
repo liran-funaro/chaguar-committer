@@ -38,6 +38,25 @@ const (
 // which it cannot do for a bare constant inside the literal.
 var commitStatusLabels = []string{"status"}
 
+// The segments of a sampled transaction's path through the service, in path order. Rows 16 to 21
+// of eval/commit-latency-breakdown.md; the status queue splits row 22's hold from its network time.
+var (
+	segBatcherMerge   = vcSegment("batcher-merge", monitoring.KindWait)
+	segPreparerQueue  = vcSegment("preparer-queue", monitoring.KindWait)
+	segPrepare        = vcSegment("prepare", monitoring.KindWork)
+	segValidatorQueue = vcSegment("validator-queue", monitoring.KindWait)
+	segReadVersions   = monitoring.TxSegment{Component: "database", Name: "read-versions", Kind: monitoring.KindWork}
+	segCommitterQueue = vcSegment("committer-queue", monitoring.KindWait)
+	// segCommit is one segment over every commit attempt, retries included: the transaction waits for
+	// all of them. vcservice_database_tx_batch_commit_latency_seconds counts each attempt instead.
+	segCommit      = monitoring.TxSegment{Component: "database", Name: "commit", Kind: monitoring.KindWork}
+	segStatusQueue = monitoring.TxSegment{
+		Component: componentVC, Name: "status-queue", Kind: monitoring.KindWait, Final: true,
+	}
+)
+
+const componentVC = "validator-committer"
+
 // The 2 s and 5 s buckets keep a rejected commit attempt, which can exceed 1 s, out of +Inf.
 var buckets = []float64{.0001, .001, .002, .003, .004, .005, .01, .03, .05, .1, .3, .5, 1, 2, 5}
 
@@ -71,13 +90,16 @@ type perfMetrics struct {
 	databaseTxBatchCommitTxsStatusLatencySeconds             *prometheus.HistogramVec
 	databaseTxBatchCommitUpdateLatencySeconds                *prometheus.HistogramVec
 	databaseTxBatchCommitInsertNewKeyWithValueLatencySeconds *prometheus.HistogramVec
+
+	txSegments *monitoring.TxSegments
 }
 
-func newVCServiceMetrics(q *queues) *perfMetrics {
+func newVCServiceMetrics(q *queues, txSampleEvery uint64) *perfMetrics {
 	p := monitoring.NewProvider()
 
 	return &perfMetrics{
-		Provider: p,
+		Provider:   p,
+		txSegments: monitoring.NewTxSegments(p, txSampleEvery),
 		transactionReceivedTotal: p.NewCounter(prometheus.CounterOpts{
 			Namespace: namespace,
 			Subsystem: subsystemGRPC,
@@ -212,4 +234,8 @@ func newVCServiceMetrics(q *queues) *perfMetrics {
 			Buckets: buckets,
 		}, commitStatusLabels),
 	}
+}
+
+func vcSegment(name, kind string) monitoring.TxSegment {
+	return monitoring.TxSegment{Component: componentVC, Name: name, Kind: kind}
 }

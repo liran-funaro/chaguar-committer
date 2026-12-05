@@ -19,6 +19,7 @@ import (
 
 	"github.com/Chaguar/committer/api/servicepb"
 	"github.com/Chaguar/committer/utils/channel"
+	"github.com/Chaguar/committer/utils/monitoring"
 	"github.com/Chaguar/committer/utils/monitoring/promutil"
 )
 
@@ -141,6 +142,7 @@ func (p *transactionPreparer) prepare(ctx context.Context) error { //nolint:goco
 			return nil
 		}
 		logger.Debugf("New batch with %d in the preparer.", len(txBatch.Transactions))
+		p.metrics.txSegments.MarkTxs(txBatch.Transactions, segPreparerQueue)
 		start := time.Now()
 		prepTxs := newPreparedTransactions()
 
@@ -277,6 +279,7 @@ func (p *transactionPreparer) forwardPreparedBatch(
 	}
 
 	promutil.Observe(p.metrics.preparerTxBatchLatencySeconds, time.Since(start))
+	prepTxs.txIDToHeight.mark(p.metrics.txSegments, segPrepare)
 	outgoing.Write(prepTxs)
 	logger.Debug("Transaction preparing finished.")
 	return nil
@@ -534,4 +537,14 @@ func checkpointWriteInBatch(prepTx *preparedTransactions) (*checkpointTx, error)
 		}
 	}
 	return cp, nil
+}
+
+// mark marks every transaction of a prepared batch.
+func (m transactionIDToHeight) mark(s *monitoring.TxSegments, seg monitoring.TxSegment) {
+	if !s.Enabled() {
+		return
+	}
+	for txID := range m {
+		s.Mark(string(txID), seg)
+	}
 }

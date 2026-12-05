@@ -468,6 +468,35 @@ func TestValidatorAndCommitterService(t *testing.T) {
 	})
 }
 
+func TestTxSegments(t *testing.T) {
+	t.Parallel()
+	env := newValidatorAndCommitServiceTestEnvWithClient(t, &TestEnvOpts{TxSampleEvery: 1})
+	env.dbEnv.populateData(t, []string{"1"}, nil, nil, nil)
+
+	ref := committerpb.NewTxRef("sampled", 1, 0)
+	require.NoError(t, env.streams[0].Send(&servicepb.VcBatch{Transactions: []*servicepb.VcTx{{
+		Ref: ref,
+		Namespaces: []*applicationpb.TxNamespace{{
+			NsId:       "1",
+			ReadWrites: []*applicationpb.ReadWrite{{Key: []byte("sampled"), Value: []byte("value")}},
+		}},
+	}}}))
+	txStatus, err := env.streams[0].Recv()
+	require.NoError(t, err)
+	testapp.RequireStatus(t, committerpb.NewTxStatusFromRef(ref, committerpb.Status_COMMITTED), txStatus.TxResult)
+
+	test.RequireTxSegments(t, env.vcs[0].metrics.Provider,
+		"validator-committer/batcher-merge/wait",
+		"validator-committer/preparer-queue/wait",
+		"validator-committer/prepare/work",
+		"validator-committer/validator-queue/wait",
+		"database/read-versions/work",
+		"validator-committer/committer-queue/wait",
+		"database/commit/work",
+		"validator-committer/status-queue/wait",
+	)
+}
+
 func TestLastCommittedBlockNumber(t *testing.T) {
 	t.Parallel()
 	numServices := 3
