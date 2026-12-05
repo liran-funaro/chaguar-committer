@@ -633,10 +633,27 @@ func TestSidecarTxSegments(t *testing.T) {
 	t.Cleanup(cancel)
 	env.startSidecarServiceAndClientAndNotificationStream(ctx, t, 0, test.InsecureTLSConfig)
 	env.requireBlock(ctx, t, 0)
-	env.sendTransactionsAndEnsureCommitted(ctx, t, 1)
+
+	// The block mixes TXs the sidecar rejects on arrival with valid ones.
+	txs, expected := MalformedTxTestCases(&workload.TxBuilder{ChannelID: env.ChanID})
+	env.submitTXs(ctx, t, txs)
+	extraTxs := env.sendGeneratedTransactions(ctx, t, blockSize-len(expected))
+	txs = append(txs, extraTxs...)
+	for range extraTxs {
+		expected = append(expected, committerpb.Status_COMMITTED)
+	}
+	env.requireBlockWithTXsAndStatus(ctx, t, 1, txs, expected)
 
 	test.RequireTxSegments(t, env.sidecar.metrics.Provider,
+		"sidecar/verify-and-map/work",
+		"sidecar/rejected/work",
+		"sidecar/tx-slot/wait",
+		"sidecar/coordinator-queue/wait",
+		"sidecar/coordinator-round-trip/round-trip",
 		"sidecar/block-wait/wait",
+		"sidecar/ledger-queue/wait",
+		"sidecar/ledger-append/work",
+		"sidecar/deliver/work",
 	)
 }
 

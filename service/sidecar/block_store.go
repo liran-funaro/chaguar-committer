@@ -103,10 +103,12 @@ func (s *blockStore) run(ctx context.Context, config *blockStoreRunConfig) error
 		s.nextToBeCommittedBlockNumber++
 
 		logger.Debugf("Appending block %d to ledger.", block.Header.Number)
+		s.metrics.txSegments.markBlock(block.Header.Number, segLedgerQueue)
 		start := time.Now()
 		if err := s.appendBlock(block); err != nil {
 			return err
 		}
+		s.metrics.txSegments.markBlock(block.Header.Number, segLedgerAppend)
 		promutil.Observe(s.metrics.appendBlockToLedgerSeconds, time.Since(start))
 		promutil.SetUint64Gauge(s.metrics.blockHeight, block.Header.Number+1)
 		logger.Debugf("Appended block %d to ledger.", block.Header.Number)

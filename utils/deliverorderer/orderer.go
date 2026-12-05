@@ -257,6 +257,9 @@ func (d *ftDelivery) processNextBlock(ctx context.Context) (
 	// Deliver step: if it is a valid data block, deliver it.
 	if state.dataBlockStream {
 		deliverBlock = blk
+		if d.params.BlockArrival != nil {
+			d.params.BlockArrival.Store(blk.Block.Header.Number, startTime)
+		}
 	}
 
 	// Next stream action step: if there was a config update or block withholding, restart the streams.

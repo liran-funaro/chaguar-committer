@@ -179,6 +179,7 @@ func (r *relay) preProcessBlock(
 			return err
 		}
 		promutil.Observe(r.metrics.blockMappingInRelaySeconds, time.Since(start))
+		r.metrics.txSegments.mapped(mappedBlock, start)
 		if err := r.submitMappedBlock(ctx, queue, block, mappedBlock); err != nil {
 			return err
 		}
@@ -271,6 +272,7 @@ func (r *relay) queueMappedBlock(
 	promutil.AddToCounter(r.metrics.transactionInThroughput, txsCount)
 	r.waitingTxsSlots.Acquire(ctx, int64(txsCount))
 	promutil.AddToGauge(r.metrics.waitingTransactionsQueueSize, txsCount)
+	r.metrics.txSegments.MarkTxs(mappedBlock.block.Txs, segTxSlot)
 	queue.Write(mappedBlock)
 }
 
@@ -314,6 +316,7 @@ func (r *relay) sendBlocksToCoordinator(
 			r.processCommittedBlocksInOrder(ctx, outgoingCommittedBlock, outgoingCommittedBlockWithTxs)
 		}
 
+		r.metrics.txSegments.MarkTxs(mappedBlock.block.Txs, segCoordinatorQueue)
 		if err := stream.Send(mappedBlock.block); err != nil {
 			return errors.Wrap(err, "failed to send a block to the coordinator")
 		}
@@ -338,7 +341,7 @@ func receiveStatusFromCoordinator(
 		}
 
 		logger.Debugf("Received status batch (%d updates) from coordinator", len(response.GetTxResult()))
-		segments.StartTxs(response.TxResult, time.Now())
+		segments.MarkTxs(response.TxResult, segCoordinatorRoundTrip)
 
 		txsStatus.Write(response)
 	}
@@ -516,7 +519,7 @@ func (r *relay) processCommittedBlocksInOrder(
 		}
 
 		blkWithStatus.setStatusMetadataInBlock()
-		r.metrics.txSegments.MarkTxs(blkWithStatus.txs, segBlockWait)
+		r.metrics.txSegments.completed(blkWithStatus)
 		outgoingCommittedBlock.Write(blkWithStatus.block)
 
 		// Create committedBlockWithTxs from blockWithStatus for notifier

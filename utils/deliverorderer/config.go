@@ -15,6 +15,7 @@ import (
 	"github.com/cockroachdb/errors"
 	"github.com/hyperledger/fabric-protos-go-apiv2/common"
 
+	"github.com/Chaguar/committer/utils"
 	"github.com/Chaguar/committer/utils/connection"
 	"github.com/Chaguar/committer/utils/deliver"
 	"github.com/Chaguar/committer/utils/ordererdial"
@@ -93,6 +94,10 @@ type (
 
 		SuspicionGracePeriodPerBlock time.Duration
 		Metrics                      *Metrics
+
+		// BlockArrival, when set, receives the time each delivered block began verification, by block
+		// number. The sidecar starts its sampled transactions' latency segments from it.
+		BlockArrival *utils.SyncMap[uint64, time.Time]
 	}
 
 	// SessionInfo represents the processing state of blocks to support recovery and resumption.

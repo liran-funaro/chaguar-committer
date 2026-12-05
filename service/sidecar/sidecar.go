@@ -138,6 +138,9 @@ func New(c *Config) (*Service, error) {
 	q := newQueues(c.ChannelBufferSize)
 	metrics := newPerformanceMetrics(q, c.Monitoring.TxSampleEvery)
 	deliveryParams.Metrics = metrics.delivery
+	if metrics.txSegments.Enabled() {
+		deliveryParams.BlockArrival = &metrics.txSegments.arrival
+	}
 	relayService := newRelay(c.LastCommittedBlockSetInterval, c.CheckpointHoldRetryInterval, c.TxParsing, metrics)
 
 	return &Service{
@@ -604,6 +607,7 @@ func (s *Service) deliverBlocks(
 			return retStatus, nil
 		}
 
+		s.blockStore.metrics.txSegments.markBlock(block.Header.Number, segDeliver)
 		err = srv.Send(&peer.DeliverResponse{Type: &peer.DeliverResponse_Block{Block: block}})
 		if err != nil {
 			return common.Status_INTERNAL_SERVER_ERROR, errors.Wrap(err, "error sending response")
