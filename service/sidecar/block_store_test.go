@@ -38,7 +38,7 @@ func TestBlockStoreAndDelivery(t *testing.T) {
 	t.Parallel()
 	ledgerPath := t.TempDir()
 
-	metrics := newPerformanceMetrics(newQueues(10))
+	metrics := newPerformanceMetrics(newQueues(10), 0)
 	bs, err := newBlockStore(&LedgerConfig{Path: ledgerPath}, metrics)
 	require.NoError(t, err)
 	t.Cleanup(bs.close)
@@ -105,7 +105,7 @@ func TestBlockStoreWithoutTxIDIndex(t *testing.T) {
 	t.Parallel()
 
 	config := &LedgerConfig{Path: t.TempDir(), DisableTxIDIndex: true}
-	metrics := newPerformanceMetrics(newQueues(10))
+	metrics := newPerformanceMetrics(newQueues(10), 0)
 	bs, err := newBlockStore(config, metrics)
 	require.NoError(t, err)
 
@@ -138,7 +138,7 @@ func TestBlockStoreWithoutTxIDIndex(t *testing.T) {
 
 	// Recovery reopens a non-empty ledger, which reads the last block header through the
 	// block number index.
-	reopened, err := newBlockStore(config, newPerformanceMetrics(newQueues(10)))
+	reopened, err := newBlockStore(config, newPerformanceMetrics(newQueues(10), 0))
 	require.NoError(t, err)
 	t.Cleanup(reopened.close)
 	require.Equal(t, uint64(2), reopened.GetBlockHeight())

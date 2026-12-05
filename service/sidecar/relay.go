@@ -131,7 +131,7 @@ func (r *relay) run(ctx context.Context, config *relayRunConfig) error { //nolin
 	})
 
 	g.Go(func() error {
-		return receiveStatusFromCoordinator(sCtx, stream, config.statusBatch)
+		return receiveStatusFromCoordinator(sCtx, stream, config.statusBatch, r.metrics.txSegments)
 	})
 	g.Go(func() error {
 		return r.processStatusBatch(sCtx, config.statusBatch)
@@ -328,6 +328,7 @@ func receiveStatusFromCoordinator(
 	ctx context.Context,
 	stream servicepb.Coordinator_BlockProcessingClient,
 	statusBatch chan<- *servicepb.TxStatusBatch,
+	segments *txSegments,
 ) error {
 	txsStatus := channel.NewWriter(ctx, statusBatch)
 	for {
@@ -337,6 +338,7 @@ func receiveStatusFromCoordinator(
 		}
 
 		logger.Debugf("Received status batch (%d updates) from coordinator", len(response.GetTxResult()))
+		segments.StartTxs(response.TxResult, time.Now())
 
 		txsStatus.Write(response)
 	}
@@ -514,6 +516,7 @@ func (r *relay) processCommittedBlocksInOrder(
 		}
 
 		blkWithStatus.setStatusMetadataInBlock()
+		r.metrics.txSegments.MarkTxs(blkWithStatus.txs, segBlockWait)
 		outgoingCommittedBlock.Write(blkWithStatus.block)
 
 		// Create committedBlockWithTxs from blockWithStatus for notifier

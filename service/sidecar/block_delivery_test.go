@@ -107,7 +107,7 @@ func TestBlockDelivery(t *testing.T) {
 func newBlockStoreWithBlocks(t *testing.T, numBlocks int) (*blockStore, [][3]string) {
 	t.Helper()
 
-	bs, err := newBlockStore(&LedgerConfig{Path: t.TempDir()}, newPerformanceMetrics(newQueues(10)))
+	bs, err := newBlockStore(&LedgerConfig{Path: t.TempDir()}, newPerformanceMetrics(newQueues(10), 0))
 	require.NoError(t, err)
 	t.Cleanup(bs.close)
 
@@ -185,7 +185,7 @@ func TestBlockDeliveryWaitsForBlockZeroOnEmptyLedger(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 
-			metrics := newPerformanceMetrics(newQueues(10))
+			metrics := newPerformanceMetrics(newQueues(10), 0)
 			bs, err := newBlockStore(&LedgerConfig{Path: t.TempDir()}, metrics)
 			require.NoError(t, err)
 			t.Cleanup(bs.close)

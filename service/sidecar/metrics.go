@@ -26,6 +26,8 @@ const (
 type perfMetrics struct {
 	*monitoring.Provider
 
+	txSegments *txSegments
+
 	// received and processed transactions
 	transactionsSentTotal           prometheus.Counter
 	transactionsStatusReceivedTotal *prometheus.CounterVec
@@ -75,12 +77,13 @@ type perfMetrics struct {
 	delivery *deliverorderer.Metrics
 }
 
-func newPerformanceMetrics(q *queues) *perfMetrics {
+func newPerformanceMetrics(q *queues, txSampleEvery uint64) *perfMetrics {
 	p := monitoring.NewProvider()
 
 	histoBuckets := []float64{0.001, 0.005, 0.01, 0.025, 0.05, 0.075, 0.1, 0.2, 0.3, 0.4, 0.5, 0.75, 1}
 	return &perfMetrics{
-		Provider: p,
+		Provider:   p,
+		txSegments: &txSegments{TxSegments: monitoring.NewTxSegments(p, txSampleEvery)},
 		transactionsSentTotal: p.NewCounter(prometheus.CounterOpts{
 			Namespace: namespace,
 			Subsystem: subsystemGRPCCoordinator,

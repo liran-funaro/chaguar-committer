@@ -136,7 +136,7 @@ func New(c *Config) (*Service, error) {
 
 	// 2. Relay the blocks to committer and receive the transaction status.
 	q := newQueues(c.ChannelBufferSize)
-	metrics := newPerformanceMetrics(q)
+	metrics := newPerformanceMetrics(q, c.Monitoring.TxSampleEvery)
 	deliveryParams.Metrics = metrics.delivery
 	relayService := newRelay(c.LastCommittedBlockSetInterval, c.CheckpointHoldRetryInterval, c.TxParsing, metrics)
 

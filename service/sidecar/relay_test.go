@@ -62,7 +62,7 @@ func newRelayTestEnv(t *testing.T) *relayTestEnv {
 	coordinatorEndpoint := coordinatorServer.Configs[0].GRPC.Endpoint
 
 	q := newQueues(10)
-	metrics := newPerformanceMetrics(q)
+	metrics := newPerformanceMetrics(q, 0)
 	relayService := newRelay(
 		time.Second,
 		testCheckpointHoldRetryInterval,
@@ -404,7 +404,7 @@ func TestRelayCheckpointFeedbackReleasesOnlyTrackedSlot(t *testing.T) {
 func newStatusTestRelay(t *testing.T, limit int64, mappedBlock *blockMappingResult) *relay {
 	t.Helper()
 	r := newRelay(time.Second, testCheckpointHoldRetryInterval, TxParsingConfig{},
-		newPerformanceMetrics(newQueues(10)))
+		newPerformanceMetrics(newQueues(10), 0))
 	r.waitingTxsSlots = utils.NewSlots(limit)
 	r.outgoingCommittedBlock = make(chan *common.Block, 1)
 	r.outgoingCommittedBlockWithTxs = make(chan *committedBlockWithTxs, 1)
@@ -421,7 +421,7 @@ func newStatusTestRelay(t *testing.T, limit int64, mappedBlock *blockMappingResu
 func TestRelayUnprocessableConfigBlock(t *testing.T) {
 	t.Parallel()
 	relayService := newRelay(
-		time.Second, testCheckpointHoldRetryInterval, TxParsingConfig{}, newPerformanceMetrics(newQueues(10)),
+		time.Second, testCheckpointHoldRetryInterval, TxParsingConfig{}, newPerformanceMetrics(newQueues(10), 0),
 	)
 	incomingBlockToBeCommitted := make(chan *common.Block, 1)
 	relayService.incomingBlockToBeCommitted = incomingBlockToBeCommitted
@@ -440,7 +440,7 @@ func TestRelayUnprocessableConfigBlock(t *testing.T) {
 func TestProcessCommittedBlocksInOrderHeader(t *testing.T) {
 	t.Parallel()
 	relayService := newRelay(
-		time.Second, testCheckpointHoldRetryInterval, TxParsingConfig{}, newPerformanceMetrics(newQueues(10)),
+		time.Second, testCheckpointHoldRetryInterval, TxParsingConfig{}, newPerformanceMetrics(newQueues(10), 0),
 	)
 
 	blk, _ := createBlockForTest(t, 0, []byte("prev-hash"))
@@ -727,7 +727,7 @@ func TestRelayStatusRouting(t *testing.T) {
 	statusUpdates := make(chan []*committerpb.TxStatus, 1)
 	streamBlocks := make(chan *committedBlockWithTxs, 1)
 	r := &relay{
-		metrics:                       newPerformanceMetrics(newQueues(10)),
+		metrics:                       newPerformanceMetrics(newQueues(10), 0),
 		waitingTxsSlots:               utils.NewSlots(int64(len(txIDs))),
 		outgoingCommittedBlock:        committedBlock,
 		outgoingCommittedBlockWithTxs: streamBlocks,
@@ -820,7 +820,7 @@ func submitSnapshotBlockForTest(t *testing.T, mappedBlock *blockMappingResult) [
 	t.Helper()
 
 	r := &relay{
-		metrics:         newPerformanceMetrics(newQueues(10)),
+		metrics:         newPerformanceMetrics(newQueues(10), 0),
 		waitingTxsSlots: utils.NewSlots(int64(inFlightTxCount(mappedBlock.block)) + 1),
 	}
 
@@ -931,7 +931,7 @@ func TestRelayCheckpointHoldInterruptedByCancellation(t *testing.T) {
 	t.Parallel()
 	synctest.Test(t, func(t *testing.T) {
 		r := newRelay(time.Second, testCheckpointHoldRetryInterval, TxParsingConfig{},
-			newPerformanceMetrics(newQueues(10)))
+			newPerformanceMetrics(newQueues(10), 0))
 		ctx, cancel := context.WithCancel(t.Context())
 		defer cancel()
 		go func() {
@@ -987,7 +987,7 @@ func TestRelayCheckpointGate(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			relayService := newRelay(
-				time.Second, testCheckpointHoldRetryInterval, TxParsingConfig{}, newPerformanceMetrics(newQueues(10)),
+				time.Second, testCheckpointHoldRetryInterval, TxParsingConfig{}, newPerformanceMetrics(newQueues(10), 0),
 			)
 			m := relayService.metrics
 
@@ -1031,7 +1031,7 @@ func TestRelayCheckpointHoldClearsAfterCommit(t *testing.T) {
 func TestRelayWithoutCheckpointFeedbackKeepsRunning(t *testing.T) {
 	t.Parallel()
 	relayService := newRelay(
-		time.Second, testCheckpointHoldRetryInterval, TxParsingConfig{}, newPerformanceMetrics(newQueues(10)),
+		time.Second, testCheckpointHoldRetryInterval, TxParsingConfig{}, newPerformanceMetrics(newQueues(10), 0),
 	)
 
 	require.NoError(t, relayService.processCheckpointFeedback(t.Context(),

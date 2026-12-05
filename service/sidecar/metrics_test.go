@@ -26,7 +26,7 @@ func TestQueueSizeMetricsAreWired(t *testing.T) {
 	t.Parallel()
 
 	q := newQueues(4)
-	m := newPerformanceMetrics(q)
+	m := newPerformanceMetrics(q, 0)
 
 	for _, tc := range []struct {
 		name  string
@@ -77,7 +77,7 @@ func TestRelaySessionQueueMetricsAreWired(t *testing.T) {
 	t.Parallel()
 
 	q := newQueues(4)
-	m := newPerformanceMetrics(q)
+	m := newPerformanceMetrics(q, 0)
 
 	// No session has started, so every session-scoped gauge reports zero.
 	test.RequireIntMetricValue(t, 0, m.yetToBeCommittedBlocksQueueSize)

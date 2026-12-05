@@ -38,6 +38,7 @@ import (
 	"github.com/Chaguar/committer/utils/connection"
 	"github.com/Chaguar/committer/utils/delivercommitter"
 	"github.com/Chaguar/committer/utils/deliverorderer"
+	"github.com/Chaguar/committer/utils/monitoring"
 	"github.com/Chaguar/committer/utils/serialization"
 	"github.com/Chaguar/committer/utils/serve"
 	"github.com/Chaguar/committer/utils/test"
@@ -61,6 +62,7 @@ type sidecarTestConfig struct {
 	ServerTLS     connection.TLSConfig
 	ClientTLS     connection.TLSConfig
 	Retry         *retry.Profile
+	TxSampleEvery uint64
 }
 
 const (
@@ -111,6 +113,7 @@ func newSidecarTestEnvWithTLS(
 		WaitingTxsLimit:               1000,
 		ChannelBufferSize:             100,
 		Orderer:                       ordererEnv.OrdererConnConfig,
+		Monitoring:                    monitoring.SamplingConfig{TxSampleEvery: conf.TxSampleEvery},
 	}
 	if conf.Retry != nil {
 		sidecarConf.Committer.Retry = conf.Retry
@@ -470,7 +473,7 @@ func TestSidecarRecovery(t *testing.T) {
 	//       we reset the block store object so that its in-memory data
 	//       structure reflects the correct height.
 	var err error
-	tempBlockStore, err := newBlockStore(&env.config.Ledger, newPerformanceMetrics(newQueues(10)))
+	tempBlockStore, err := newBlockStore(&env.config.Ledger, newPerformanceMetrics(newQueues(10), 0))
 	require.NoError(t, err)
 	t.Cleanup(tempBlockStore.close)
 	ensureAtLeastHeight(t, tempBlockStore, 1) // back to block 0
@@ -621,6 +624,20 @@ func TestSidecarVerifyBadTxForm(t *testing.T) {
 		expected = append(expected, committerpb.Status_COMMITTED)
 	}
 	env.requireBlockWithTXsAndStatus(ctx, t, 1, txs, expected)
+}
+
+func TestSidecarTxSegments(t *testing.T) {
+	t.Parallel()
+	env := newSidecarTestEnvWithTLS(t, sidecarTestConfig{TxSampleEvery: 1})
+	ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+	t.Cleanup(cancel)
+	env.startSidecarServiceAndClientAndNotificationStream(ctx, t, 0, test.InsecureTLSConfig)
+	env.requireBlock(ctx, t, 0)
+	env.sendTransactionsAndEnsureCommitted(ctx, t, 1)
+
+	test.RequireTxSegments(t, env.sidecar.metrics.Provider,
+		"sidecar/block-wait/wait",
+	)
 }
 
 func (env *sidecarTestEnv) getCoordinatorLabel(t *testing.T) string {

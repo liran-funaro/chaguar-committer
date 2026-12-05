@@ -577,7 +577,7 @@ func newNotifierTestEnv(tb testing.TB, numOfClients int) *notifierTestEnv {
 func newNotifierTestEnvWithConfig(tb testing.TB, numOfClients int, conf *NotificationServiceConfig) *notifierTestEnv {
 	tb.Helper()
 	q := newQueues(100)
-	metrics := newPerformanceMetrics(q)
+	metrics := newPerformanceMetrics(q, 0)
 	env := &notifierTestEnv{
 		n:              newNotifier(100, conf, metrics, q),
 		metrics:        metrics,
