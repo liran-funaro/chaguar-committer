@@ -15,6 +15,7 @@ import (
 	"github.com/Chaguar/committer/api/servicepb"
 	"github.com/Chaguar/committer/utils"
 	"github.com/Chaguar/committer/utils/channel"
+	"github.com/Chaguar/committer/utils/monitoring"
 )
 
 type (
@@ -24,6 +25,7 @@ type (
 		outputCh       chan []*committerpb.TxStatus
 		verifier       *verifier
 		config         *Config
+		txSegments     *monitoring.TxSegments
 	}
 
 	verificationOutput struct {
@@ -32,7 +34,7 @@ type (
 	}
 )
 
-func newParallelExecutor(config *Config) *parallelExecutor {
+func newParallelExecutor(config *Config, txSegments *monitoring.TxSegments) *parallelExecutor {
 	channelCapacity := config.ChannelBufferSize * config.Parallelism
 	return &parallelExecutor{
 		config:         config,
@@ -40,6 +42,7 @@ func newParallelExecutor(config *Config) *parallelExecutor {
 		outputCh:       make(chan []*committerpb.TxStatus, 1),
 		outputSingleCh: make(chan *verificationOutput, channelCapacity),
 		verifier:       newVerifier(),
+		txSegments:     txSegments,
 	}
 }
 
@@ -52,7 +55,9 @@ func (e *parallelExecutor) handleChannelInput(ctx context.Context) {
 			return
 		}
 		logger.Debugf("Received request '%v' with in worker", &utils.LazyJSON{O: input.Ref})
+		e.txSegments.Mark(input.Ref.TxId, segInputQueue)
 		output := e.verifier.verifyRequest(input)
+		e.txSegments.Mark(input.Ref.TxId, segVerify)
 		logger.Debugf("Received output from executor: %v", output)
 		chOut.Write(&verificationOutput{status: output, isConfig: utils.IsConfigTx(input.Content.Namespaces)})
 	}
@@ -67,6 +72,7 @@ func (e *parallelExecutor) handleCutoff(ctx context.Context) {
 		for len(outputBuffer) >= size {
 			batchSize := min(e.config.BatchSizeCutoff, len(outputBuffer))
 			logger.Debugf("Cuts batch with %d/%d of the outputs.", batchSize, len(outputBuffer))
+			e.txSegments.MarkTxs(outputBuffer[:batchSize], segBatchCutoff)
 			chOut.Write(outputBuffer[:batchSize])
 			outputBuffer = outputBuffer[batchSize:]
 			// Reset the timer if we submitted a batch.

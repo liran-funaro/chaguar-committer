@@ -211,6 +211,42 @@ func TestConfigRefreshRetainsNoneThresholdPolicy(t *testing.T) {
 	})
 }
 
+func TestTxSegments(t *testing.T) {
+	t.Parallel()
+	config, serverConfig := defaultConfigQuickCutoff()
+	config.Monitoring.TxSampleEvery = 1
+	c := newTestState(t, config, serverConfig)
+
+	stream, err := c.Client.StartStream(t.Context())
+	require.NoError(t, err)
+
+	cp := defaultCryptoParameters(t)
+	tx := &applicationpb.Tx{
+		Namespaces: []*applicationpb.TxNamespace{{
+			NsId:        "1",
+			BlindWrites: []*applicationpb.Write{{Key: []byte("0001")}},
+		}},
+	}
+	s, err := cp.dataTxEndorser.EndorseTxNs(fakeTxID, tx, 0)
+	require.NoError(t, err)
+	tx.Endorsements = append(tx.Endorsements, s)
+
+	require.NoError(t, stream.Send(&servicepb.VerifierBatch{
+		Update:   cp.update,
+		Requests: []*servicepb.TxWithRef{{Ref: committerpb.NewTxRef(fakeTxID, 1, 1), Content: tx}},
+	}))
+	ret, ok := readStream(t, stream, testTimeout)
+	require.True(t, ok)
+	require.Len(t, ret, 1)
+
+	test.RequireTxSegments(t, c.Service.metrics.Provider,
+		"verifier/input-queue/wait",
+		"verifier/verify/work",
+		"verifier/batch-cutoff/wait",
+		"verifier/output-queue/wait",
+	)
+}
+
 func TestSignatureRule(t *testing.T) {
 	t.Parallel()
 	for _, keyAlgorithm := range []string{cryptogen.ECDSA, cryptogen.MLDSA65} {

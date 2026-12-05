@@ -66,7 +66,7 @@ func startExecutor(ctx context.Context, t *testing.T, batchSizeCutoff int) *para
 		Parallelism:       1,
 		ChannelBufferSize: 10,
 	}
-	executor := newParallelExecutor(config)
+	executor := newParallelExecutor(config, nil)
 
 	go executor.handleChannelInput(ctx)
 	go executor.handleCutoff(ctx)

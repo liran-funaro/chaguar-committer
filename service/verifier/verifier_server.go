@@ -8,6 +8,7 @@ package verifier
 
 import (
 	"context"
+	"time"
 
 	"github.com/cockroachdb/errors"
 	"github.com/hyperledger/fabric-lib-go/common/flogging"
@@ -42,7 +43,7 @@ var (
 func New(config *Config) *Server {
 	return &Server{
 		config:      config,
-		metrics:     newMonitoring(),
+		metrics:     newMonitoring(config.Monitoring.TxSampleEvery),
 		healthcheck: serve.DefaultHealthCheckService(),
 	}
 }
@@ -72,7 +73,7 @@ func (s *Server) StartStream(stream servicepb.Verifier_StartStreamServer) error 
 	defer logger.Debug("Interrupted stream.")
 
 	// We create a new executor for each stream to avoid answering to the wrong stream.
-	executor := newParallelExecutor(s.config)
+	executor := newParallelExecutor(s.config, s.metrics.txSegments)
 	g, gCtx := errgroup.WithContext(stream.Context())
 	g.Go(func() error {
 		return s.handleInputs(gCtx, stream, executor)
@@ -125,6 +126,7 @@ func (s *Server) handleInputs(
 		}
 		promutil.AddToCounter(s.metrics.verifierServerTxs.Input, len(batch.Requests))
 		promutil.AddToGauge(s.metrics.activeRequests, len(batch.Requests))
+		s.metrics.txSegments.StartTxs(batch.Requests, time.Now())
 
 		// Pass verification requests for processing.
 		for _, r := range batch.Requests {
@@ -150,6 +152,7 @@ func (s *Server) handleOutputs(
 		promutil.AddToCounter(s.metrics.verifierServerTxs.Output, len(outputs))
 		promutil.AddToGauge(s.metrics.activeRequests, -len(outputs))
 		logger.Debugf("Received output: %v", output)
+		s.metrics.txSegments.MarkTxs(outputs, segOutputQueue)
 		rpcErr := stream.Send(&servicepb.TxStatusBatch{TxResult: servicepb.NewTxResults(outputs)})
 		if rpcErr != nil {
 			return errors.Wrap(rpcErr, "stream ended")
