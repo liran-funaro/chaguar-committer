@@ -272,3 +272,36 @@ func WaitForConnections(tb testing.TB, p *monitoring.Provider, name string, requ
 		return connectedCount >= requiredCount
 	}, time.Minute, 10*time.Millisecond)
 }
+
+// TxSegmentCounts returns the observation count of every committer_tx_segment_seconds series that
+// the provider exports, keyed by its labels as "component/segment/kind".
+func TxSegmentCounts(t TestingT, p *monitoring.Provider) map[string]uint64 {
+	t.Helper()
+	families, err := p.Registry().Gather()
+	require.NoError(t, err)
+	counts := make(map[string]uint64)
+	for _, family := range families {
+		if family.GetName() != "committer_tx_segment_seconds" {
+			continue
+		}
+		for _, m := range family.GetMetric() {
+			labels := make(map[string]string, len(m.GetLabel()))
+			for _, l := range m.GetLabel() {
+				labels[l.GetName()] = l.GetValue()
+			}
+			counts[labels["component"]+"/"+labels["segment"]+"/"+labels["kind"]] = m.GetHistogram().GetSampleCount()
+		}
+	}
+	return counts
+}
+
+// RequireTxSegments waits until every expected "component/segment/kind" series has an observation.
+func RequireTxSegments(t *testing.T, p *monitoring.Provider, expected ...string) {
+	t.Helper()
+	require.EventuallyWithT(t, func(ct *assert.CollectT) {
+		counts := TxSegmentCounts(ct, p)
+		for _, seg := range expected {
+			require.Positive(ct, counts[seg], seg)
+		}
+	}, 30*time.Second, 50*time.Millisecond)
+}

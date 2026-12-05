@@ -8,6 +8,7 @@ package coordinator
 
 import (
 	"github.com/Chaguar/committer/utils/connection"
+	"github.com/Chaguar/committer/utils/monitoring"
 )
 
 // Config is the configuration for coordinator service. It contains configurations for all managers.
@@ -17,6 +18,9 @@ type Config struct {
 	DependencyGraph    *DependencyGraphConfig       `mapstructure:"dependency-graph" validate:"required"`
 	// ChannelBufferSizePerGoroutine defines the buffer size per go-routine.
 	ChannelBufferSizePerGoroutine int `mapstructure:"per-channel-buffer-size-per-goroutine" default:"10" validate:"gt=0"` //nolint:lll,revive
+	// Monitoring holds the transaction-sampling setting. It shares the monitoring section with the
+	// monitoring server's endpoint and TLS, which the serving config reads.
+	Monitoring monitoring.SamplingConfig `mapstructure:"monitoring"`
 }
 
 // DependencyGraphConfig is the configuration for dependency graph manager. It contains resource limits.

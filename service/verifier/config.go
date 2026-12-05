@@ -8,6 +8,8 @@ package verifier
 
 import (
 	"time"
+
+	"github.com/Chaguar/committer/utils/monitoring"
 )
 
 type (
@@ -21,5 +23,8 @@ type (
 		BatchTimeCutoff time.Duration `mapstructure:"batch-time-cutoff" default:"500ms" validate:"gt=0"`
 		// ChannelBufferSize The size of the buffer of the input channels (increase for high fluctuations of load)
 		ChannelBufferSize int `mapstructure:"channel-buffer-size" default:"50" validate:"gt=0"`
+		// Monitoring holds the transaction-sampling setting. It shares the monitoring section with the
+		// monitoring server's endpoint and TLS, which the serving config reads.
+		Monitoring monitoring.SamplingConfig `mapstructure:"monitoring"`
 	}
 )

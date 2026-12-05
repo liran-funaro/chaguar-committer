@@ -21,3 +21,8 @@ func NewTxResults(statuses []*committerpb.TxStatus) []*TxResult {
 	}
 	return results
 }
+
+// GetRef returns the TX reference of the result's status.
+func (x *TxResult) GetRef() *committerpb.TxRef {
+	return x.GetStatus().GetRef()
+}

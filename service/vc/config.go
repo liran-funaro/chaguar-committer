@@ -9,6 +9,7 @@ package vc
 import (
 	"time"
 
+	"github.com/Chaguar/committer/utils/monitoring"
 	"github.com/Chaguar/committer/utils/statedb"
 )
 
@@ -16,6 +17,9 @@ import (
 type Config struct {
 	Database       *statedb.Config       `mapstructure:"database" validate:"required"`
 	ResourceLimits *ResourceLimitsConfig `mapstructure:"resource-limits" validate:"required"`
+	// Monitoring holds the transaction-sampling setting. It shares the monitoring section with the
+	// monitoring server's endpoint and TLS, which the serving config reads.
+	Monitoring monitoring.SamplingConfig `mapstructure:"monitoring"`
 }
 
 // ResourceLimitsConfig is the configuration for the resource limits.

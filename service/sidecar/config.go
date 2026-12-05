@@ -10,6 +10,7 @@ import (
 	"time"
 
 	"github.com/Chaguar/committer/utils/connection"
+	"github.com/Chaguar/committer/utils/monitoring"
 	"github.com/Chaguar/committer/utils/ordererdial"
 )
 
@@ -33,6 +34,9 @@ type (
 		ChannelBufferSize int                       `mapstructure:"channel-buffer-size" default:"100" validate:"gt=0"`
 		Notification      NotificationServiceConfig `mapstructure:"notification"`
 		TxParsing         TxParsingConfig           `mapstructure:",squash"`
+		// Monitoring holds the transaction-sampling setting. It shares the monitoring section with the
+		// monitoring server's endpoint and TLS, which the serving config reads.
+		Monitoring monitoring.SamplingConfig `mapstructure:"monitoring"`
 	}
 
 	// TxParsingConfig controls how many goroutines parse a block's transactions before the sidecar

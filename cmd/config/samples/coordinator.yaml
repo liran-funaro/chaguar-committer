@@ -41,6 +41,12 @@ monitoring:
     #   - Must be greater than 0
     #   - Must be less than or equal to requests-per-second
     burst: 0
+  # Sample one transaction in N and time each segment of its path through this service
+  # (committer_tx_segment_seconds). Every service hashes the TX ID the same way, so they sample the
+  # same transactions; set the same N on all of them. Sampling adds a hash per transaction per
+  # checkpoint, so keep it off outside latency experiments.
+  # Default: 0 (off)
+  tx-sample-every: 0
 
 # Maximum time to wait for the coordinator service to become ready before startup fails.
 # The coordinator is considered ready after it successfully

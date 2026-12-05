@@ -68,6 +68,12 @@ monitoring:
   rate-limit:
     requests-per-second: 0
     burst: 0
+  # Sample one transaction in N and time each segment of its path through this service
+  # (committer_tx_segment_seconds). Every service hashes the TX ID the same way, so they sample the
+  # same transactions; set the same N on all of them. Sampling adds a hash per transaction per
+  # checkpoint, so keep it off outside latency experiments.
+  # Default: 0 (off)
+  tx-sample-every: 0
 
 # Orderer connection configuration for fetching blocks
 orderer:
