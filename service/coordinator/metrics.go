@@ -21,6 +21,29 @@ const (
 	subsystemVCService = "vcservice"
 )
 
+// The coordinator's segments of a sampled transaction's path, in path order. Rows 5, 8, 14 and 23 of
+// eval/commit-latency-breakdown.md; the dependency graph marks rows 6 and 7. The round trips span
+// rows 9 to 13 and 15 to 22.
+var (
+	segChunk = coordinatorSegment("chunk", monitoring.KindWork)
+	// segRejected ends the path of a TX rejected on arrival. It skips the graph and the verifier,
+	// so its time would distort the means of the segments it does pass through.
+	segRejected = monitoring.TxSegment{
+		Component: "coordinator", Name: "rejected", Kind: monitoring.KindWork, Final: true,
+	}
+	segVerifierQueue     = coordinatorSegment("verifier-queue", monitoring.KindWait)
+	segVerifierRoundTrip = coordinatorSegment("verifier-round-trip", monitoring.KindRoundTrip)
+	// A TX re-sent after a reconnect marks a resend segment, which counts the retry and closes the
+	// lost round trip. Its next queue and round-trip segments then start over from the resend.
+	segVerifierResend = coordinatorSegment("verifier-resend", monitoring.KindWait)
+	segVCQueue        = coordinatorSegment("validator-committer-queue", monitoring.KindWait)
+	segVCRoundTrip    = coordinatorSegment("validator-committer-round-trip", monitoring.KindRoundTrip)
+	segVCResend       = coordinatorSegment("validator-committer-resend", monitoring.KindWait)
+	segForwardStatus  = monitoring.TxSegment{
+		Component: "coordinator", Name: "forward-status", Kind: monitoring.KindWork, Final: true,
+	}
+)
+
 type (
 	perfMetrics struct {
 		*monitoring.Provider
@@ -39,6 +62,8 @@ type (
 		// The status queue is read by the coordinator itself, so it has no manager to report it.
 		// Its saturation is what stalls the idle handshake, see NoPendingTransactionProcessing.
 		vcserviceOutputTxStatusBatchQueueSize prometheus.GaugeFunc
+
+		txSegments *monitoring.TxSegments
 	}
 
 	// managerMetrics holds the metrics that every service manager reports. Defining them
@@ -57,11 +82,12 @@ type (
 	}
 )
 
-func newPerformanceMetrics(q *channels) *perfMetrics {
+func newPerformanceMetrics(q *channels, txSampleEvery uint64) *perfMetrics {
 	p := monitoring.NewProvider()
 
 	return &perfMetrics{
-		Provider: p,
+		Provider:   p,
+		txSegments: monitoring.NewTxSegments(p, txSampleEvery),
 		transactionReceivedTotal: p.NewCounter(prometheus.CounterOpts{
 			Namespace: namespace,
 			Subsystem: subsystemGRPC,
@@ -137,4 +163,8 @@ func newManagerMetrics(
 			return float64(len(outputQueue))
 		}),
 	}
+}
+
+func coordinatorSegment(name, kind string) monitoring.TxSegment {
+	return monitoring.TxSegment{Component: "coordinator", Name: name, Kind: kind}
 }

@@ -171,6 +171,9 @@ func (dm *globalDependencyManager) constructDependencyGraph(ctx context.Context)
 		dm.dependencyDetector.mergeWaitingTx(txsNodeBatch.localDepDetector)
 		promutil.Observe(m.gdgUpdateDependencyDetectorSeconds, time.Since(start))
 
+		// Marked under the lock, so a dependent freed right after it is unlocked is marked in order.
+		m.txSegments.MarkTxs(txsNode, segClaimKeys)
+		m.txSegments.MarkTxs(depFreeTxs, segDependencyWait)
 		dm.mu.Unlock()
 
 		// Step 3: Send the transactions that are free of dependencies to the
@@ -230,6 +233,7 @@ func (dm *globalDependencyManager) processValidatedTransactions(ctx context.Cont
 		if len(fullyFreedDependents) > 0 {
 			promutil.SubFromGauge(m.dependentTxCount, len(fullyFreedDependents))
 			promutil.AddToGauge(m.gdgDepFreeTxCount, len(fullyFreedDependents))
+			m.txSegments.MarkTxs(fullyFreedDependents, segDependencyWait)
 			dm.freedTransactionsSet.add(fullyFreedDependents)
 			fullyFreedDependents = nil
 		}

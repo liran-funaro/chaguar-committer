@@ -44,7 +44,7 @@ func TestManagerMetricsSubsystem(t *testing.T) {
 func newTestPerfMetrics() *perfMetrics {
 	return newPerformanceMetrics(&channels{
 		vcServiceToCoordinatorTxStatus: newTxStatusQueue(1),
-	})
+	}, 0)
 }
 
 // gatherCounter returns the value of the named counter series as the registry exports it,

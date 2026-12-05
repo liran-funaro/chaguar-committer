@@ -63,7 +63,7 @@ func newSvMgrTestEnvWithQueues(
 		depGraphToSigVerifierFreeTxs:       inputTxBatch,
 		sigVerifierToVCServiceValidatedTxs: outputValidatedTxs,
 		vcServiceToCoordinatorTxStatus:     newTxStatusQueue(1),
-	})
+	}, 0)
 	svm := newSignatureVerifierManager(
 		&signVerifierManagerConfig{
 			clientConfig:             test.ServerToMultiClientConfig(test.InsecureTLSConfig, sc.Configs...),

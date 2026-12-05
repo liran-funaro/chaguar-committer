@@ -49,6 +49,7 @@ func NewManager(p *Parameters) *Manager {
 		ldgInput: p.IncomingTxs,
 		gdgInput: outgoingTxsNodeWithLocalDep,
 	})
+	metrics.txSegments = p.TxSegments
 
 	ldp := newLocalDependencyConstructor(p.IncomingTxs, outgoingTxsNodeWithLocalDep, metrics)
 

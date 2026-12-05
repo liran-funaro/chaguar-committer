@@ -29,4 +29,6 @@ type Parameters struct {
 	WaitingTxsLimit int
 	// PrometheusMetricsProvider is the provider for Prometheus metrics.
 	PrometheusMetricsProvider *monitoring.Provider
+	// TxSegments times sampled transactions through the graph. Nil samples nothing.
+	TxSegments *monitoring.TxSegments
 }

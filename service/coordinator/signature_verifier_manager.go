@@ -216,6 +216,7 @@ func (sv *signatureVerifier) sendTransactionsToSVService(
 		for idx, txNode := range txBatch {
 			request.Requests[idx] = txNode.VerifierTx
 		}
+		sv.metrics.txSegments.MarkTxs(txBatch, segVerifierQueue)
 
 		if firstBatch {
 			if err := splitAndSendToVerifier(stream, request); err != nil {
@@ -286,6 +287,7 @@ func (sv *signatureVerifier) receiveStatusAndForwardToOutput(
 		logger.Debugf("New batch came from sv to sv manager, contains %d items", len(response.TxResult))
 
 		validatedTxs := sv.fetchAndDeleteTxBeingValidated(response)
+		sv.metrics.txSegments.MarkTxs(validatedTxs, segVerifierRoundTrip)
 		if len(validatedTxs) > 0 && !outputValidatedTxs.Write(validatedTxs) {
 			// Since transactions are loaded and deleted from txBeingValidated before their
 			// validation results are queued, we must re-queue the transaction to txBeingValidated
@@ -336,6 +338,7 @@ func (sv *signatureVerifier) recoverPendingTransactions(inputTxBatch channel.Wri
 	}
 	sv.txBeingValidated = make(map[servicepb.Height]*dependencygraph.TransactionNode)
 
+	sv.metrics.txSegments.MarkTxs(pendingTxs, segVerifierResend)
 	inputTxBatch.Write(pendingTxs)
 	promutil.AddToCounter(sv.metrics.verifiers.retriedTotal, len(pendingTxs))
 }

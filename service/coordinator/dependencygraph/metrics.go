@@ -72,7 +72,21 @@ type perfMetrics struct {
 	// Registered only by ConflictSetManager; includes sets waiting for output delivery.
 	gdgActiveConflictSetCount            prometheus.GaugeFunc
 	gdgOldestActiveConflictSetAgeSeconds prometheus.GaugeFunc
+
+	txSegments *monitoring.TxSegments
 }
+
+// The segments of a sampled transaction's path through the graph, in path order. Rows 6 and 7 of
+// eval/commit-latency-breakdown.md, after the queue into the graph.
+var (
+	segDependencyGraphQueue = monitoring.TxSegment{
+		Component: "coordinator", Name: "dependency-graph-queue", Kind: monitoring.KindWait,
+	}
+	segClaimKeys      = monitoring.TxSegment{Component: "coordinator", Name: "claim-keys", Kind: monitoring.KindWork}
+	segDependencyWait = monitoring.TxSegment{
+		Component: "coordinator", Name: "dependency-wait", Kind: monitoring.KindWait,
+	}
+)
 
 func newPerformanceMetrics(p *monitoring.Provider, q *managerQueues) *perfMetrics {
 	return &perfMetrics{

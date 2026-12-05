@@ -57,7 +57,7 @@ func newVcMgrTestEnv(t *testing.T, numVCService int) *vcMgrTestEnv {
 		sigVerifierToVCServiceValidatedTxs: inputTxs,
 		vcServiceToDepGraphValidatedTxs:    outputTxs,
 		vcServiceToCoordinatorTxStatus:     outputTxsStatus,
-	})
+	}, 0)
 	vcm := newValidatorCommitterManager(
 		&validatorCommitterManagerConfig{
 			clientConfig:                   test.ServerToMultiClientConfig(test.InsecureTLSConfig, servers.Configs...),

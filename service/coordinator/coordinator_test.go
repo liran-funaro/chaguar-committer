@@ -34,6 +34,7 @@ import (
 	"github.com/Chaguar/committer/utils"
 	"github.com/Chaguar/committer/utils/channel"
 	"github.com/Chaguar/committer/utils/connection"
+	"github.com/Chaguar/committer/utils/monitoring"
 	"github.com/Chaguar/committer/utils/serve"
 	"github.com/Chaguar/committer/utils/test"
 	"github.com/Chaguar/committer/utils/testapp"
@@ -61,6 +62,9 @@ type (
 
 		serverTLS connection.TLSConfig
 		clientTLS connection.TLSConfig
+
+		useSimpleManager bool
+		txSampleEvery    uint64
 	}
 )
 
@@ -135,8 +139,10 @@ func newCoordinatorTestEnv(t *testing.T, tConfig *testConfig) *coordinatorTestEn
 			NumOfLocalDepConstructors: 3,
 			WaitingTxsLimit:           10,
 			ChunkSize:                 500,
+			UseSimpleManager:          tConfig.useSimpleManager,
 		},
 		ChannelBufferSizePerGoroutine: 2000,
+		Monitoring:                    monitoring.SamplingConfig{TxSampleEvery: tConfig.txSampleEvery},
 	}
 	return &coordinatorTestEnv{
 		coordinator:            NewCoordinatorService(c),
@@ -1202,6 +1208,44 @@ func TestWaitingTxsCountReturnsToZeroForBlockWithRejectedTxs(t *testing.T) {
 	actualTxsStatus := readTxStatus(t, env.csStream, len(expectedTxsStatus))
 	test.RequireProtoElementsMatch(t, expectedTxsStatus, actualTxsStatus)
 	require.Equal(t, int32(0), env.coordinator.numTxsInProgress.Load())
+}
+
+func TestCoordinatorTxSegments(t *testing.T) {
+	t.Parallel()
+	for _, useSimple := range []bool{false, true} {
+		t.Run("use-simple-manager="+strconv.FormatBool(useSimple), func(t *testing.T) {
+			t.Parallel()
+			env := newCoordinatorTestEnv(t, &testConfig{
+				numSigService: 1, numVcService: 1, useSimpleManager: useSimple, txSampleEvery: 1,
+			})
+			ctx, cancel := context.WithTimeout(t.Context(), 2*time.Minute)
+			t.Cleanup(cancel)
+			env.startServiceAndOpenStream(ctx, t)
+			env.createNamespaces(t, 0, "1")
+
+			b, expectedTxsStatus := makeTestBlock(1)
+			rejectedStatus := committerpb.NewTxStatus(
+				committerpb.Status_MALFORMED_UNSUPPORTED_ENVELOPE_PAYLOAD, "rejected", 1, 1,
+			)
+			b.Rejected = []*committerpb.TxStatus{rejectedStatus}
+			expectedTxsStatus = append(expectedTxsStatus, rejectedStatus)
+			require.NoError(t, env.csStream.Send(b))
+			test.RequireProtoElementsMatch(t, expectedTxsStatus, readTxStatus(t, env.csStream, len(expectedTxsStatus)))
+
+			test.RequireTxSegments(t, env.coordinator.metrics.Provider,
+				"coordinator/chunk/work",
+				"coordinator/rejected/work",
+				"coordinator/dependency-graph-queue/wait",
+				"coordinator/claim-keys/work",
+				"coordinator/dependency-wait/wait",
+				"coordinator/verifier-queue/wait",
+				"coordinator/verifier-round-trip/round-trip",
+				"coordinator/validator-committer-queue/wait",
+				"coordinator/validator-committer-round-trip/round-trip",
+				"coordinator/forward-status/work",
+			)
+		})
+	}
 }
 
 func TestWaitingTxsCount(t *testing.T) {

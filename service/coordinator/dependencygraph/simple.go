@@ -58,6 +58,10 @@ type (
 
 // NewSimpleManager create a simple dependency graph manager.
 func NewSimpleManager(p *Parameters) *SimpleManager {
+	metrics := newPerformanceMetrics(p.PrometheusMetricsProvider, &managerQueues{
+		ldgInput: p.IncomingTxs,
+	})
+	metrics.txSegments = p.TxSegments
 	return &SimpleManager{
 		in:                              p.IncomingTxs,
 		out:                             p.OutgoingDepFreeTxsNode,
@@ -66,9 +70,7 @@ func NewSimpleManager(p *Parameters) *SimpleManager {
 		preProcessedTxBatchQueue:        make(chan TxNodeBatch, cap(p.IncomingTxs)),
 		preProcessedValidatedBatchQueue: make(chan validatedBatch, cap(p.IncomingValidatedTxsNode)),
 		keyToWaitingTXs:                 make(map[string]*waiting),
-		metrics: newPerformanceMetrics(p.PrometheusMetricsProvider, &managerQueues{
-			ldgInput: p.IncomingTxs,
-		}),
+		metrics:                         metrics,
 	}
 }
 
@@ -103,6 +105,7 @@ func (m *SimpleManager) preProcessIn(ctx context.Context) {
 		if !ok {
 			return
 		}
+		m.metrics.txSegments.MarkTxs(batch.Txs, segDependencyGraphQueue)
 		depTX := make([]*TransactionNode, len(batch.Txs))
 		for i, tx := range batch.Txs {
 			node := newTransactionNode(tx)
@@ -173,11 +176,14 @@ func (m *SimpleManager) taskProcessing(ctx context.Context) {
 			pending = nil //nolint:prealloc // refilled by appends of unknown size.
 		case batch := <-batchQueue:
 			depFree := m.processTxBatch(batch)
+			m.metrics.txSegments.MarkTxs(batch, segClaimKeys)
+			m.metrics.txSegments.MarkTxs(depFree, segDependencyWait)
 			pending = append(pending, depFree...)
 			promutil.AddToCounter(m.metrics.gdgTxProcessedTotal, len(batch))
 			promutil.AddToGauge(m.metrics.dependentTxCount, len(batch)-len(depFree))
 		case batch := <-m.preProcessedValidatedBatchQueue:
 			depFree := m.processValidatedBatch(batch)
+			m.metrics.txSegments.MarkTxs(depFree, segDependencyWait)
 			pending = append(pending, depFree...)
 			promutil.AddToCounter(m.metrics.gdgValidatedTxProcessedTotal, batch.txCount)
 			promutil.SubFromGauge(m.metrics.dependentTxCount, len(depFree))

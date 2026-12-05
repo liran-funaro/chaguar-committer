@@ -192,6 +192,7 @@ func (vc *validatorCommitter) sendTransactionsToVCService(
 		for i, txNode := range txsNode {
 			txBatch[i] = txNode.VCTx
 		}
+		vc.metrics.txSegments.MarkTxs(txsNode, segVCQueue)
 
 		if firstBatch {
 			if err := splitAndSendToVC(stream, txBatch); err != nil {
@@ -251,6 +252,7 @@ func (vc *validatorCommitter) receiveStatusAndForwardToOutput(
 		logger.Debugf("Batch contains %d TX statuses", len(txsStatus.TxResult))
 
 		txsNode, untrackedTxIdx := vc.getTxsAndUpdatePolicies(txsStatus)
+		vc.metrics.txSegments.MarkTxs(txsNode, segVCRoundTrip)
 		if len(untrackedTxIdx) > 0 {
 			// untrackedTxIdx can be non-empty only when the coordinator restarts.
 			// Negligible performance impact is fine as this is a rare case.
@@ -317,6 +319,7 @@ func (vc *validatorCommitter) recoverPendingTransactions(inputTxsNode channel.Wr
 	}
 
 	promutil.AddToCounter(vc.metrics.vcs.retriedTotal, len(pendingTxs))
+	vc.metrics.txSegments.MarkTxs(pendingTxs, segVCResend)
 	inputTxsNode.Write(pendingTxs)
 }
 

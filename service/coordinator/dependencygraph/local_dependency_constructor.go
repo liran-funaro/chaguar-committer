@@ -100,6 +100,7 @@ func (p *localDependencyConstructor) construct(ctx context.Context) {
 			return
 		}
 		logger.Debugf("Constructing dependencies for txs with id %d", txs.ID)
+		p.metrics.txSegments.MarkTxs(txs.Txs, segDependencyGraphQueue)
 
 		depDetector := newDependencyDetector()
 		txsNode := make(TxNodeBatch, len(txs.Txs))

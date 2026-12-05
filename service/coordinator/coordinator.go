@@ -10,6 +10,7 @@ import (
 	"context"
 	"sync"
 	"sync/atomic"
+	"time"
 
 	"github.com/Chaguar/common/api/committerpb"
 	"github.com/cockroachdb/errors"
@@ -127,7 +128,7 @@ func NewCoordinatorService(c *Config) *Service {
 		vcServiceToCoordinatorTxStatus:     newTxStatusQueue(bufSzPerChanForValCommitMgr),
 	}
 
-	metrics := newPerformanceMetrics(queues)
+	metrics := newPerformanceMetrics(queues, c.Monitoring.TxSampleEvery)
 
 	depGraphParams := &dependencygraph.Parameters{
 		IncomingTxs:               queues.coordinatorToDepGraphTxs,
@@ -136,6 +137,7 @@ func NewCoordinatorService(c *Config) *Service {
 		NumOfLocalDepConstructors: c.DependencyGraph.NumOfLocalDepConstructors,
 		WaitingTxsLimit:           c.DependencyGraph.WaitingTxsLimit,
 		PrometheusMetricsProvider: metrics.Provider,
+		TxSegments:                metrics.txSegments,
 	}
 	var depMgr dependencygraph.DependencyManager
 	if c.DependencyGraph.UseSimpleManager {
@@ -373,6 +375,9 @@ func (c *Service) receiveAndProcessBlock(
 			return errors.Wrap(err, "failed to receive blocks from the sidecar")
 		}
 		logger.Debugf("Coordinator received a batch with %d TXs", len(blk.Txs))
+		now := time.Now()
+		c.metrics.txSegments.StartTxs(blk.Txs, now)
+		c.metrics.txSegments.StartTxs(blk.Rejected, now)
 
 		promutil.AddToCounter(c.metrics.transactionReceivedTotal, len(blk.Txs)+len(blk.Rejected))
 
@@ -383,6 +388,7 @@ func (c *Service) receiveAndProcessBlock(
 			end := min(i+chunkSizeForDepGraph, len(blk.Txs))
 			count := int32(end - i) //nolint:gosec
 			c.numTxsInProgress.Add(count)
+			c.metrics.txSegments.MarkTxs(blk.Txs[i:end], segChunk)
 			if !txsBatchForDependencyGraph.Write(&dependencygraph.TransactionBatch{
 				ID:  c.txBatchIDToDepGraph,
 				Txs: blk.Txs[i:end],
@@ -403,6 +409,7 @@ func (c *Service) receiveAndProcessBlock(
 		}
 		count := int32(len(rejected)) //nolint:gosec
 		c.numTxsInProgress.Add(count)
+		c.metrics.txSegments.MarkTxs(blk.Rejected, segRejected)
 		if !txBatchForVcService.Write(rejected) {
 			c.numTxsInProgress.Add(-count)
 			return nil
@@ -426,6 +433,7 @@ func (c *Service) sendTxStatus(
 		// but it has no transaction status.
 		c.numTxsInProgress.Add(-txCount(txStatus))
 
+		c.metrics.txSegments.MarkTxs(txStatus.TxResult, segForwardStatus)
 		if err := stream.Send(txStatus); err != nil {
 			return errors.Wrap(err, "failed to send transaction status batch to the sidecar")
 		}

@@ -105,6 +105,11 @@ func NewRejectedTransactionNode(tx *committerpb.TxStatus) *TransactionNode {
 	}
 }
 
+// GetRef returns the transaction's reference.
+func (n *TransactionNode) GetRef() *committerpb.TxRef {
+	return n.VCTx.GetRef()
+}
+
 // addDependenciesAndUpdateDependents adds input transactions as dependencies
 // to the transaction object on which this method is called. Further, it also
 // updates the dependents of input transactions.
